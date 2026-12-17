@@ -1,0 +1,33 @@
+name: Scrape and test
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 5 * * 1" # Mondays 05:17 UTC
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run typecheck
+      - run: npm test
+      - name: Live scrape (3 pages, polite 1 s delay)
+        if: github.event_name != 'pull_request'
+        run: npm run scrape
+      - uses: actions/upload-artifact@v4
+        if: ${{ github.event_name != 'pull_request' && !cancelled() }}
+        with:
+          name: books-dataset
+          path: output/
+          retention-days: 30
